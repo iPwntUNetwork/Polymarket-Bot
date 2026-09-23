@@ -99,7 +99,7 @@ pre{background:#0b1019;border:1px solid var(--line);border-radius:9px;padding:13
 <main>
   <section id="t-auto" class="tab on">
     <h2>Autopilot <span id="auto-badge" class="badge"></span></h2>
-    <p class="legend mut" style="margin-top:-6px">Runs itself: takes live arb gaps above your edge threshold and mirrors the top smart-money fills — paper fills by default, live orders only if you arm it with keys.</p>
+    <p class="legend mut" style="margin-top:-6px">Runs itself: takes live arb gaps above your edge threshold and mirrors the top smart-money fills — paper mode starts with A$1,000 virtual capital by default. Market prices and trade-log notionals remain in USD; no real funds are used.</p>
     <div class="grid g2">
       <div class="card" id="auto-account"></div>
       <div class="card" id="auto-controls"></div>
@@ -218,6 +218,7 @@ const APP_BASE=/^\/ipv(?:\/|$)/.test(location.pathname)?"/ipv":"";
 const api=u=>/^https?:\/\//i.test(u)||!u.startsWith("/api/")?u:APP_BASE+u;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const usd=(x,d=2)=>x==null?"—":"$"+Number(x).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const aud=(x,d=2)=>x==null?"—":Number(x).toLocaleString("en-AU",{style:"currency",currency:"AUD",minimumFractionDigits:d,maximumFractionDigits:d});
 const ago=ts=>{if(!ts)return"—";const t=typeof ts==="number"?ts:Date.parse(ts)/1000;if(!Number.isFinite(t))return"—";const s=Math.max(0,Math.floor(Date.now()/1000-t));if(s<60)return s+"s";if(s<3600)return Math.floor(s/60)+"m";if(s<86400)return Math.floor(s/3600)+"h";return Math.floor(s/86400)+"d"};
 const short=a=>a?a.slice(0,6)+"…"+a.slice(-4):"";
 async function j(u,opt){const r=await fetch(api(u),opt);if(!r.ok)throw new Error(u+" → "+r.status);return r.json()}
@@ -529,13 +530,13 @@ async function loadAuto(){
   const pnlCls=d.pnl_total>=0?"pos":"neg";
   $("#auto-account").innerHTML=`
    <div class="row" style="align-items:flex-end">
-     <div><div class="mut" style="font-size:11px">EQUITY</div><div class="big">${usd(d.equity)}</div></div>
-     <div><div class="mut" style="font-size:11px">TOTAL PNL</div><div class="big ${pnlCls}">${d.pnl_total>=0?"+":""}${usd(d.pnl_total)} <span style="font-size:13px">(${d.pnl_pct}%)</span></div></div>
+     <div><div class="mut" style="font-size:11px">EQUITY</div><div class="big">${aud(d.equity)}</div></div>
+     <div><div class="mut" style="font-size:11px">TOTAL PNL</div><div class="big ${pnlCls}">${d.pnl_total>=0?"+":""}${aud(d.pnl_total)} <span style="font-size:13px">(${d.pnl_pct}%)</span></div></div>
    </div>
    <div class="kv" style="margin-top:10px">
-     <span>Cash available</span><b>${usd(d.cash)}</b>
-     <span>Unrealized PnL</span><b class="${d.upnl>=0?"pos":"neg"}">${usd(d.upnl)}</b>
-     <span>Realized PnL</span><b class="${d.realized>=0?"pos":"neg"}">${usd(d.realized)}</b>
+     <span>Cash available</span><b>${aud(d.cash)}</b>
+     <span>Unrealized PnL</span><b class="${d.upnl>=0?"pos":"neg"}">${aud(d.upnl)}</b>
+     <span>Realized PnL</span><b class="${d.realized>=0?"pos":"neg"}">${aud(d.realized)}</b>
      <span>Open positions</span><b>${d.positions.length} / ${c.max_open_positions}</b>
      <span>Trades today</span><b>${d.stats.trades_today} / ${c.max_daily_trades}</b>
      <span>Arbs taken · copies · redemptions</span><b>${d.stats.arbs_taken} · ${d.stats.copies_taken} · ${d.stats.redemptions}</b>
@@ -558,7 +559,7 @@ async function loadAuto(){
          <option value="paper" ${c.mode==="paper"?"selected":""}>PAPER (simulated)</option>
          <option value="live" ${c.mode==="live"?"selected":""}>LIVE (real funds)</option>
        </select></div>
-     <div><label class="fl">Paper capital $</label><input id="ap-capital" type="number" value="${c.initial_capital}" style="width:110px"></div>
+     <div><label class="fl">Paper starting capital (AUD)</label><input id="ap-capital" type="number" value="${c.initial_capital}" style="width:110px"></div>
      <button class="btn grn" onclick="saveAp()">Save</button>
    </div>
    ${c.mode==="live"?`<div class="legend" style="margin-top:8px;color:var(--red)">${d.live.ready?"Broker armed with live_keys.json — orders post as GTC, auto-cancel after 90s if unfilled.":`LIVE BLOCKED: ${esc(d.live.broker_error||"")}`}<br>Use a <b>dedicated burner wallet</b> with only the USDC you risk losing. The key sits in <span class="addr">live_keys.json</span> in this workspace.</div>`:""}
@@ -572,7 +573,7 @@ async function loadAuto(){
   const pt=d.positions.length?`<table><tr><th>Src</th><th>Market</th><th>Out</th><th class="num">Shares</th><th class="num">Avg</th><th class="num">Mark</th><th class="num">Value</th><th class="num">uPnL</th><th class="num">Age</th></tr>`+
     d.positions.map(p=>`<tr><td class="ts-${p.source}">${p.source}</td><td>${esc(p.title)}</td><td>${esc(p.outcome)}</td>
       <td class="num">${p.shares}</td><td class="num">${p.avg.toFixed(3)}</td><td class="num">${p.mark.toFixed(3)}</td>
-      <td class="num">${usd(p.value)}</td><td class="num ${p.upnl>=0?"pos":"neg"}">${p.upnl>=0?"+":""}${usd(p.upnl)}</td>
+      <td class="num">${aud(p.value)}</td><td class="num ${p.upnl>=0?"pos":"neg"}">${p.upnl>=0?"+":""}${aud(p.upnl)}</td>
       <td class="num mut">${ago(p.entry_ts)}</td></tr>`).join("")+"</table>"
     :'<div class="mut" style="padding:12px">No open positions yet — waiting for the next qualifying gap or copy signal.</div>';
   $("#auto-pos").innerHTML=pt;

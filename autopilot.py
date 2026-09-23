@@ -75,7 +75,7 @@ class Autopilot:
             "running": True,
             "killed": False,
             "mode": "paper",            # paper | live
-            "initial_capital": 10000.0,
+            "initial_capital": 1000.0,
             "max_per_trade": 250.0,     # $ notional per arb/copy order set
             "copy_max_per_trade": 100.0,
             "min_auto_edge_pct": 0.15,  # min gross edge to auto-take an arb
@@ -111,9 +111,22 @@ class Autopilot:
         try:
             if os.path.exists(STATE_FILE):
                 d = json.load(open(STATE_FILE))
-                self.cfg.update(d.get("cfg", {}))
+                saved_cfg = d.get("cfg", {})
+                # Upgrade untouched, empty accounts created with the old $10k default.
+                # Preserve any account that has traded or has an explicitly different balance.
+                migrate_empty_default = (
+                    saved_cfg.get("initial_capital") == 10000.0
+                    and d.get("initial", 10000.0) == 10000.0
+                    and d.get("cash", 10000.0) == 10000.0
+                    and not d.get("positions")
+                    and not d.get("trades")
+                )
+                self.cfg.update(saved_cfg)
                 self.cash = d.get("cash", self.cash)
                 self.initial = d.get("initial", self.initial)
+                if migrate_empty_default:
+                    self.cfg["initial_capital"] = 1000.0
+                    self.cash = self.initial = 1000.0
                 self.positions = d.get("positions", {})
                 self.trades = d.get("trades", [])[:200]
                 self.wallet_mirrors = d.get("wallet_mirrors", {})
