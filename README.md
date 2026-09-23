@@ -59,8 +59,10 @@ positions, min cash reserve, daily trade cap, and a hard **KILL SWITCH** that
 halts all automation instantly. State (cash, positions, trades, config)
 persists to `autopilot_state.json` — it survives restarts and sandbox resets.
 
-**Paper mode (default):** simulated fills at live book prices on $10k virtual
-capital — watch it prove itself before risking a cent.
+**Paper mode (default):** starts with **A$1,000** in virtual capital. The
+paper account balance, equity, and P&L are shown in AUD; market prices and
+trade-log notionals remain in Polymarket's native USD quote units. Paper mode
+does not fetch an FX rate or use real funds — it is for strategy testing only.
 
 **Going live (your call, explicitly):**
 ```json
