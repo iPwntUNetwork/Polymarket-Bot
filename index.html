@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Polymarket Arb + Smart-Money Monitor</title>
+<style>
+:root{
+  --bg:#0a0e15; --bg2:#0f141f; --panel:#121927; --panel2:#18202f;
+  --line:#1f2a3d; --txt:#d7e0ee; --dim:#7d8ca3; --faint:#54637c;
+  --grn:#2fd67b; --red:#ff5c6c; --cyn:#39c2ff; --pur:#b78cff; --amb:#ffc555;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--cyn);text-decoration:none} a:hover{text-decoration:underline}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--bg2);position:sticky;top:0;z-index:5}
+.brand{font-family:var(--mono);font-size:13px;letter-spacing:.08em;color:var(--dim)}
+.brand b{color:var(--txt)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{font-family:var(--mono);font-size:11.5px;padding:3px 9px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--dim);white-space:nowrap}
+.chip b{color:var(--txt);font-weight:600}
+.chip.live{border-color:#1d4d36;color:var(--grn)}
+.chip.err{border-color:#5d2731;color:var(--red)}
+nav{display:flex;gap:2px;padding:8px 18px 0;border-bottom:1px solid var(--line);background:var(--bg2);overflow-x:auto}
+nav button{background:none;border:none;color:var(--dim);font:600 13px -apple-system,sans-serif;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent}
+nav button.on{color:var(--txt);border-bottom-color:var(--cyn)}
+nav button:hover{color:var(--txt)}
+main{padding:16px 18px 60px;max-width:1500px;margin:0 auto}
+section.tab{display:none} section.tab.on{display:block}
+h2{font-size:15px;margin:6px 0 12px;font-weight:700}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--faint);margin:22px 0 8px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr} @media(max-width:980px){.g2{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font:600 11px -apple-system,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);text-align:left;padding:7px 9px;border-bottom:1px solid var(--line)}
+td{padding:8px 9px;border-bottom:1px solid #16202f;vertical-align:top}
+tr:hover td{background:#131b2a}
+.num{font-family:var(--mono);text-align:right;white-space:nowrap}
+.pos{color:var(--grn)} .neg{color:var(--red)} .mut{color:var(--faint)}
+.badge{display:inline-block;font:600 10px var(--mono);letter-spacing:.05em;padding:2px 7px;border-radius:4px;margin-right:5px}
+.b-COMPLEMENT{background:#123324;color:var(--grn)} .b-MINT{background:#3a2e12;color:var(--amb)}
+.b-EVENT_YES{background:#122b3a;color:var(--cyn)} .b-EVENT_NO{background:#291d3d;color:var(--pur)}
+.b-sig{background:#1a2436;color:var(--cyn)}
+.tag{display:inline-block;font:600 10px var(--mono);padding:1px 6px;border-radius:4px;background:#1a2436;color:var(--dim)}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--txt);font:600 12px -apple-system,sans-serif;padding:6px 12px;border-radius:7px;cursor:pointer}
+.btn:hover{border-color:#2c3c58}
+.btn.pri{background:#12324a;border-color:#1d5578;color:var(--cyn)}
+.btn.grn{background:#123324;border-color:#1d5d3f;color:var(--grn)}
+.btn.sm{padding:3px 9px;font-size:11px}
+input,select{background:var(--bg);border:1px solid var(--line);color:var(--txt);padding:7px 10px;border-radius:7px;font:13px var(--mono)}
+label.fl{display:block;font:600 11px -apple-system,sans-serif;color:var(--dim);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.06em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.kv span{color:var(--dim)} .kv b{font-family:var(--mono);font-weight:600;text-align:right}
+.addr{font-family:var(--mono);font-size:12px}
+.toast{position:fixed;right:16px;background:var(--panel2);border:1px solid #1d5d3f;border-left:4px solid var(--grn);border-radius:10px;padding:11px 15px;max-width:380px;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:50;animation:slidein .25s ease}
+.toast b{display:block;font-size:13px}
+.toast .sub{font-size:12px;color:var(--dim);font-family:var(--mono)}
+@keyframes slidein{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+#toasts{position:fixed;right:16px;top:64px;display:flex;flex-direction:column;gap:9px;z-index:60}
+.modal{position:fixed;inset:0;background:rgba(4,8,14,.72);z-index:80;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal.hidden{display:none}
+.modal-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:760px;width:100%;max-height:86vh;overflow:auto;padding:20px 22px}
+pre{background:#0b1019;border:1px solid var(--line);border-radius:9px;padding:13px;font:12px/1.55 var(--mono);overflow:auto;color:#b9c7dd}
+.pulse{animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.meter{height:4px;background:#1a2436;border-radius:3px;overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:var(--grn)}
+.legend{font-size:12px;color:var(--dim);line-height:1.7}
+.spark{display:block}
+.big{font:700 24px var(--mono)}
+.kill{background:#3d1520;border:1px solid #7c2536;color:var(--red);font:700 13px -apple-system,sans-serif;padding:10px 18px;border-radius:9px;cursor:pointer}
+.kill:hover{background:#4d1a27}
+.badge.b-PAPER{background:#12324a;color:var(--cyn)} .badge.b-LIVE{background:#3d1520;color:var(--red)}
+.badge.b-OFF{background:#222c3d;color:var(--dim)} .badge.b-LIVEKEYS{background:#3d1520;color:var(--amb)}
+.ts-ARB,.ts-FILL{color:var(--grn)} .ts-COPY{color:var(--cyn)} .ts-REDEEM{color:var(--pur)} .ts-CANCEL{color:var(--red)} .ts-ARB-LIVE{color:var(--amb)}
+::-webkit-scrollbar{width:9px;height:9px} ::-webkit-scrollbar-thumb{background:#223047;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">◮ POLYMARKET <b>ARB + SMART-MONEY</b> MONITOR</div>
+  <div class="chips" id="chips"></div>
+  <button class="btn sm" id="logout">Log out</button>
+</header>
+<nav id="nav">
+  <button data-t="auto" class="on">⚡ Autopilot</button>
+  <button data-t="wallet">Wallet Setup</button>
+  <button data-t="arb">Arb Desk</button>
+  <button data-t="money">Smart Money</button>
+  <button data-t="value">Value Watch</button>
+  <button data-t="copy">Copy Desk</button>
+  <button data-t="board">Leaderboard</button>
+  <button data-t="about">About &amp; Settings</button>
+</nav>
+<main>
+  <section id="t-auto" class="tab on">
+    <h2>Autopilot <span id="auto-badge" class="badge"></span></h2>
+    <p class="legend mut" style="margin-top:-6px">Runs itself: takes live arb gaps above your edge threshold and mirrors the top smart-money fills — paper fills by default, live orders only if you arm it with keys.</p>
+    <div class="grid g2">
+      <div class="card" id="auto-account"></div>
+      <div class="card" id="auto-controls"></div>
+    </div>
+    <h3>Open positions</h3>
+    <div class="card"><div id="auto-pos"></div></div>
+    <h3>Trade log</h3>
+    <div class="card"><div id="auto-log"></div></div>
+  </section>
+
+  <section id="t-wallet" class="tab">
+    <h2>Wallet Setup</h2>
+    <p class="legend mut" style="margin-top:-6px">Enter a public wallet address to mirror. This starts the automated <b>paper</b> copy loop; it never asks for or stores a private key in the browser.</p>
+    <div class="grid g2">
+      <div class="card">
+        <label class="fl">Public target wallet to mirror</label>
+        <input id="target-wallet" class="addr" placeholder="0x..." style="width:100%">
+        <div class="row" style="margin-top:12px">
+          <button class="btn pri" id="target-save">Track and start paper copy</button>
+          <button class="btn" id="target-clear">Clear target</button>
+        </div>
+        <div id="wallet-msg" class="legend" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">How funds work</h3>
+        <div class="legend">
+          A public wallet address only tells the monitor which trader to watch. It cannot authorize trades or “pull money.”<br><br>
+          Paper mode uses the virtual capital shown in Autopilot. Real execution requires your own server-side <span class="addr">live_keys.json</span>, a funded Polygon trading account, and an explicit switch to LIVE. Never paste a private key into this panel.
+        </div>
+        <div id="wallet-target-status" class="legend" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-arb" class="tab">
+    <h2>Live arbitrage opportunities</h2>
+    <div id="opp-now" class="card"></div>
+    <h3>Recently seen (faded — gap closed)</h3>
+    <div class="card" style="opacity:.82"><div id="opp-recent"></div></div>
+  </section>
+
+  <section id="t-money" class="tab">
+    <h2>Wallets capturing the gaps</h2>
+    <p class="legend mut" style="margin-top:-6px">Scored from fills on the undervalued legs of detected opps, guaranteed-pair captures, notional, and historical PnL. Click a row for detail.</p>
+    <div class="card"><div id="money-table"></div></div>
+  </section>
+
+  <section id="t-value" class="tab">
+    <h2>Undervalued / moving markets</h2>
+    <p class="legend mut" style="margin-top:-6px">Top-volume markets with momentum (±5% in 24h), cheap tails (ask ≤ 10¢ or ≥ 90¢), or stale wide spreads — the raw material arb wallets hunt.</p>
+    <div class="card"><div id="value-table"></div></div>
+  </section>
+
+  <section id="t-copy" class="tab">
+    <h2>Copy Desk</h2>
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <div><label class="fl">Wallet</label><select id="copy-wallet" style="min-width:320px"></select></div>
+        <div><label class="fl">Slippage %</label><input id="copy-sl" type="number" step="0.5" value="2" style="width:90px"></div>
+        <div><label class="fl">Size ×</label><input id="copy-mx" type="number" step="0.1" value="1" style="width:80px"></div>
+        <div><label class="fl">Max orders</label><input id="copy-n" type="number" value="12" style="width:80px"></div>
+        <button class="btn pri" id="copy-go">Build ticket</button>
+      </div>
+      <div id="copy-out" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <section id="t-board" class="tab">
+    <h2>Top PnL wallets (leaderboard)</h2>
+    <div class="grid g2">
+      <div class="card"><h3 style="margin-top:0">Last 24h</h3><div id="board-1d"></div></div>
+      <div class="card"><h3 style="margin-top:0">Last 7 days</h3><div id="board-1w"></div></div>
+    </div>
+    <p class="legend mut">“Watch” adds a wallet to Smart Money tracking (positions + PnL enrichment, copy ticket available).</p>
+  </section>
+
+  <section id="t-about" class="tab">
+    <div class="grid g2">
+      <div class="card">
+        <h3 style="margin-top:0">Scanner settings</h3>
+        <label class="fl">Markets scanned (top by volume)</label><input id="s-markets" type="number">
+        <label class="fl">Min edge $ (per $1 payout)</label><input id="s-edge" type="number" step="0.001">
+        <label class="fl">Fee / slippage buffer $</label><input id="s-fee" type="number" step="0.001">
+        <label class="fl">Scan interval (s)</label><input id="s-interval" type="number">
+        <label class="fl">Recent-opp window (min)</label><input id="s-window" type="number">
+        <div style="margin-top:14px"><button class="btn grn" id="s-save">Save settings</button> <span id="s-saved" class="mut" style="font-size:12px"></span></div>
+        <h3>How it works</h3>
+        <div class="legend">
+          <b class="b-COMPLEMENT badge">COMPLEMENT</b> YES ask + NO ask &lt; $1 → buy both, guaranteed $1 at resolution.<br>
+          <b class="b-MINT badge">MINT</b> YES bid + NO bid &gt; $1 → mint a pair for $1, sell both legs.<br>
+          <b class="b-EVENT_YES badge">EVENT YES</b> mutually-exclusive outcomes, Σ YES asks &lt; $1.<br>
+          <b class="b-EVENT_NO badge">EVENT NO</b> mutually-exclusive outcomes, Σ NO asks &lt; $N−1.<br><br>
+          The trade tape is matched against every open opp: wallets that bought the cheap leg (or locked a &lt;$1 pair) get scored and appear in Smart Money. Copy Desk turns their fills into a one-click ticket or an exportable <span class="addr">py-clob-client</span> script.
+        </div>
+        <h3>Warnings</h3>
+        <div class="legend">
+          Gaps are usually gone in under a second — bots with low-latency CLOB connections take the easy ones. Treat “edge” as gross: fees (where enabled), slippage, gasless-relayer latency, and partial fills eat into it. Copy-trading is not investment advice; you can lose money. Never put your private key into this monitor — the exported script runs locally with your key only.
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Status</h3>
+        <div class="kv" id="status-kv"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+<div class="modal hidden" id="modal"><div class="modal-box" id="modal-box"></div></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+// The VPS may mount this dashboard below /ipv rather than at /. Keep API
+// requests on the same mount so a reverse proxy can strip /ipv upstream.
+const APP_BASE=/^\/ipv(?:\/|$)/.test(location.pathname)?"/ipv":"";
+const api=u=>/^https?:\/\//i.test(u)||!u.startsWith("/api/")?u:APP_BASE+u;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd=(x,d=2)=>x==null?"—":"$"+Number(x).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const ago=ts=>{if(!ts)return"—";const t=typeof ts==="number"?ts:Date.parse(ts)/1000;if(!Number.isFinite(t))return"—";const s=Math.max(0,Math.floor(Date.now()/1000-t));if(s<60)return s+"s";if(s<3600)return Math.floor(s/60)+"m";if(s<86400)return Math.floor(s/3600)+"h";return Math.floor(s/86400)+"d"};
+const short=a=>a?a.slice(0,6)+"…"+a.slice(-4):"";
+async function j(u,opt){const r=await fetch(api(u),opt);if(!r.ok)throw new Error(u+" → "+r.status);return r.json()}
+let state=null,seen=new Set(),everLoaded=false;
+
+function toast(title,sub){
+  const d=document.createElement("div");d.className="toast";
+  d.innerHTML=`<b>${esc(title)}</b><span class="sub">${esc(sub)}</span>`;
+  $("#toasts").appendChild(d);
+  setTimeout(()=>d.remove(),9000);
+}
+
+function oppRows(list,cur=true){
+  if(!list.length)return `<div class="mut" style="padding:14px">${cur?'No live gaps right now — scanning…':""}</div>`;
+  return `<table><tr><th></th><th>Market</th><th>Legs (price × depth)</th><th class="num">Cost</th><th class="num">Payout</th><th class="num">Edge</th><th class="num">Seen</th><th></th></tr>`+
+   list.map(o=>{
+     const legs=o.legs.map(l=>`<span class="tag">${esc(l.side==="BUY"?"":"SELL ")+esc(l.outcome)}@${l.price.toFixed(3)}·${Math.round(l.depth)}</span>`).join(" ");
+     const seen=cur?o.scans_seen+" scan"+(o.scans_seen>1?"s":""):ago(o.last_seen_ts)+" ago";
+     return `<tr${cur?"":' style="opacity:.7"'}>
+      <td><span class="badge b-${o.type}">${o.type}</span></td>
+      <td><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a><div class="mut" style="font-size:11px">${esc(o.note)}</div></td>
+      <td>${legs}</td>
+      <td class="num">${usd(o.cost,3)}</td><td class="num">${usd(o.payout,3)}</td>
+      <td class="num pos"><b>+${o.edge_pct}%</b></td>
+      <td class="num mut">${seen}</td>
+      <td><button class="btn sm" data-opp="${o.id}">Ticket</button></td></tr>`;
+   }).join("")+"</table>";
+}
+
+function spark(pts){
+  if(!pts||pts.length<2)return"";
+  const w=220,h=54,pad=4;
+  const xs=pts.map(p=>p.t),ys=pts.map(p=>p.p);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys,0),maxy=Math.max(...ys,0);
+  const X=t=>pad+(t-minx)/Math.max(1,(maxx-minx))*(w-2*pad);
+  const Y=v=>h-pad-(v-miny)/Math.max(1e-9,(maxy-miny))*(h-2*pad);
+  const d=pts.map((p,i)=>(i?"L":"M")+X(p.t).toFixed(1)+","+Y(p.p).toFixed(1)).join("");
+  const zero=Y(0);
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+    <line x1="${pad}" y1="${zero}" x2="${w-pad}" y2="${zero}" stroke="#223047" stroke-dasharray="3 3"/>
+    <path d="${d}" fill="none" stroke="${pts[pts.length-1].p>=0?"var(--grn)":"var(--red)"}" stroke-width="1.8"/></svg>`;
+}
+
+function render(){
+  if(!state)return;
+  const c=state.config;
+  const chips=$("#chips");
+  const err=state.last_error;
+  chips.innerHTML=
+   `<span class="chip ${err?"err":"live"}">${err?'⚠ '+esc(err):"● LIVE"} · scan ${ago(state.last_scan_at)} ago (${state.last_scan_ms}ms)</span>`+
+   `<span class="chip">markets <b>${state.markets_scanned}</b></span>`+
+   `<span class="chip">tokens <b>${state.tokens_quoted}</b></span>`+
+   `<span class="chip">open opps <b class="${state.counts.opps_current?"pos":""}">${state.counts.opps_current}</b></span>`+
+   `<span class="chip">wallets <b>${state.counts.wallets}</b></span>`+
+   (state.biggest_edge?`<span class="chip">best edge <b class="pos">+${state.biggest_edge}%</b></span>`:"");
+  $("#status-kv").innerHTML=`
+   <span>started</span><b>${esc(state.started_at)}</b>
+   <span>scans</span><b>${state.scans}</b>
+   <span>last scan</span><b>${esc(state.last_scan_at)} (${state.last_scan_ms}ms)</b>
+   <span>markets scanned</span><b>${state.markets_scanned}</b>
+   <span>tokens quoted</span><b>${state.tokens_quoted}</b>
+   <span>stale gaps filtered</span><b>${state.phantoms}</b>
+   <span>markets cfg</span><b>${c.max_markets}</b>
+   <span>min edge / max edge</span><b>${c.min_edge} / ${c.max_edge_pct}%</b>
+   <span>fee buffer</span><b>${c.fee_buffer}</b>
+   <span>interval</span><b>${c.scan_interval}s</b>`;
+}
+
+async function loadArb(){
+  const d=await j("/api/opps");
+  $("#opp-now").innerHTML=oppRows(d.current,true);
+  $("#opp-recent").innerHTML=oppRows(d.recent.slice(0,15),false);
+  for(const o of d.current){
+    if(everLoaded&&!seen.has(o.id)){seen.add(o.id);toast("New "+o.type+" opp","+"+o.edge_pct+"% · "+o.title);}
+    else seen.add(o.id);
+  }
+  everLoaded=true;
+  $$("#opp-now [data-opp]").forEach(b=>b.onclick=()=>openOpp(b.dataset.opp));
+}
+
+let oppCache={};
+function openOpp(id){
+  fetch(api("/api/opps")).then(r=>r.json()).then(d=>{
+    const o=[...d.current,...d.recent].find(x=>x.id===id);
+    if(!o){$("#modal-box").innerHTML="opportunity expired";openModal();return}
+    oppCache[id]=o;
+    const ticket=o.legs.map((l,i)=>`Leg ${i+1}: ${l.side} ${l.outcome} @ ${l.price.toFixed(3)} (depth ${Math.round(l.depth)}) — ${l.token_id.slice(0,22)}…`).join("\n");
+    $("#modal-box").innerHTML=`
+     <div class="row" style="justify-content:space-between">
+       <div><span class="badge b-${o.type}">${o.type}</span><b>${o.edge_pct}%</b> <span class="mut">edge</span></div>
+       <button class="btn sm" onclick="closeModal()">✕</button>
+     </div>
+     <h2 style="margin:10px 0 2px"><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a></h2>
+     <p class="mut" style="margin:0 0 10px">${esc(o.note)}</p>
+     <div class="kv" style="margin-bottom:12px">
+       <span>Cost per unit</span><b>${usd(o.cost,3)}</b>
+       <span>Guaranteed payout</span><b>${usd(o.payout,3)}</b>
+       <span>Net edge (gross)</span><b class="pos">+${o.edge}%</b>
+       <span>Max size @ best levels</span><b>${o.max_size} pairs</b>
+       <span>Detected</span><b>${esc(o.detected_at)} · seen ${o.scans_seen}×</b>
+     </div>
+     <pre>${esc(ticket)}\n\nURL: ${o.url}\nDetected: ${o.detected_at}</pre>
+     <div class="row" style="margin-top:12px">
+       <button class="btn grn" onclick="downloadScript('${id}')">⬇ Download py-clob-client script</button>
+       <button class="btn" onclick="navigator.clipboard.writeText(document.getElementById('mtxt').textContent);this.textContent='Copied'">Copy ticket</button>
+     </div>
+     <pre id="mtxt" style="display:none">${esc("ARB TICKET — "+o.type+"\n"+o.title+"\n"+ticket+"\nCost: "+o.cost+" → payout: "+o.payout+" | edge: +"+o.edge_pct+"%\nURL: "+o.url)}</pre>`;
+    openModal();
+  });
+}
+function downloadScript(id){fetch(api("/api/export-opp?oid="+id)).then(r=>r.text()).then(t=>{
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain"}));
+  a.download="arb_"+id.slice(0,12)+".py";a.click();});}
+function openModal(){$("#modal").classList.remove("hidden")}
+function closeModal(){$("#modal").classList.add("hidden")}
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
+
+let wallets=[];
+async function loadMoney(){
+  wallets=await j("/api/wallets");
+  if(!wallets.length){$("#money-table").innerHTML='<div class="mut" style="padding:14px">No wallet activity on detected opps yet — the tape is being matched against open gaps. Leaderboard → Watch accelerates this.</div>';return}
+  $("#money-table").innerHTML=`<table><tr><th>#</th><th>Wallet</th><th class="num">Gap fills</th><th class="num">Gap $</th><th class="num">Hot $</th><th class="num">Est. edge $</th><th class="num">Pairs</th><th class="num">PnL</th><th class="num">Portfolio</th><th class="num">Active</th><th></th></tr>`+
+   wallets.map((w,i)=>`<tr style="cursor:pointer" data-w="${w.address}">
+     <td class="mut">${i+1}</td>
+     <td><b>${esc(w.name||w.pseudonym||short(w.address))}</b> ${w.lb_1d!=null?'<span class="tag">LB 1d</span>':""}${w.manual?' <span class="tag">watched</span>':""}${w.seeded?' <span class="tag">seed</span>':""}
+       <div class="addr mut">${esc(short(w.address))}</div></td>
+     <td class="num">${w.fills}${w.edge_events?` <span class="mut">(${w.edge_events} cheap)</span>`:""}</td>
+     <td class="num">${usd(w.notional,0)}</td>
+     <td class="num mut">${usd(w.hot,0)}</td>
+     <td class="num ${w.est_edge>0?"pos":""}">${usd(w.est_edge)}</td>
+     <td class="num">${w.arb_pairs||"—"}</td>
+     <td class="num ${w.pnl==null?"mut":(w.pnl>=0?"pos":"neg")}">${w.pnl==null?"…":usd(w.pnl,0)}</td>
+     <td class="num">${usd(w.portfolio_value,0)}</td>
+     <td class="num mut">${ago(w.last_seen)}</td>
+     <td><button class="btn sm" data-copy="${w.address}">Copy</button></td></tr>`).join("")+"</table>";
+  $$("#money-table tr[data-w]").forEach(tr=>tr.onclick=e=>{
+    if(e.target.dataset.copy)return;
+    openWallet(tr.dataset.w);
+  });
+  $$("#money-table [data-copy]").forEach(b=>b.onclick=e=>{e.stopPropagation();copyWallet(b.dataset.copy)});
+}
+
+let drawerAddr=null;
+async function openWallet(addr){
+  drawerAddr=addr;
+  try{
+    const w=await j("/api/wallet/"+addr);
+    const trades=(w.trades||[]).slice(0,18).map(t=>
+      `<tr><td class="mut">${ago(t.ts)}</td><td><span class="tag">${t.side}</span> ${esc(t.outcome)} ${esc(t.title||"")}</td><td class="num">${t.price.toFixed(3)}</td><td class="num">${t.size}</td><td class="num">${usd(t.usd)}</td></tr>`).join("");
+    $("#modal-box").innerHTML=`
+     <div class="row" style="justify-content:space-between">
+       <div><b style="font-size:16px">${esc(w.name||w.pseudonym||"")}</b> <span class="addr mut">${esc(w.address)}</span></div>
+       <button class="btn sm" onclick="closeModal()">✕</button>
+     </div>
+     <div class="row" style="margin:10px 0">${spark(w.pnl_series)}
+       <a class="addr" href="https://polymarket.com/profile/${esc(w.address)}" target="_blank" rel="noopener">profile ↗</a></div>
+     <div class="kv" style="margin-bottom:12px">
+       <span>Total PnL</span><b class="${(w.pnl||0)>=0?"pos":"neg"}">${usd(w.pnl,0)}</b>
+       <span>Realized</span><b>${usd(w.realized,0)}</b>
+       <span>Open positions value</span><b>${usd(w.open_value,0)}</b>
+       <span>Portfolio value</span><b>${usd(w.portfolio_value,0)}</b>
+       <span>Score (this session)</span><b>${w.score}</b>
+       <span>Gap fills / est edge</span><b>${w.fills_in_opps} / ${usd(w.est_edge)}</b>
+       <span>Locked pairs</span><b>${w.arb_pairs}</b>
+       <span>First seen / last</span><b>${ago(w.first_seen)} / ${ago(w.last_seen)}</b>
+       ${w.lb_amount_1d!=null?`<span>Leaderboard PnL 1d</span><b class="pos">${usd(w.lb_amount_1d,0)}</b>`:""}
+     </div>
+     <h3 style="margin:8px 0 6px">Recent fills (48h)</h3>
+     <table><tr><th></th><th>Market</th><th class="num">Price</th><th class="num">Size</th><th class="num">USD</th></tr>${trades||'<tr><td colspan=5 class="mut">no fills in window</td></tr>'}</table>
+     <div class="row" style="margin-top:14px">
+       <button class="btn pri" onclick="closeModal();copyWallet('${w.address}')">➤ Build copy ticket</button>
+     </div>`;
+    openModal();
+  }catch(e){$("#modal-box").innerHTML="<b>Error</b> "+esc(e.message);openModal()}
+}
+
+async function loadValue(){
+  const d=await j("/api/valuewatch");
+  if(!d.length){$("#value-table").innerHTML='<div class="mut" style="padding:14px">Nothing flagged yet.</div>';return}
+  $("#value-table").innerHTML=`<table><tr><th>Market</th><th>Signals</th><th class="num">Price</th><th class="num">24h Δ</th><th class="num">24h Vol</th><th class="num">Liquidity</th><th class="num">Spread</th></tr>`+
+   d.map(m=>`<tr><td><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.question)}</a></td>
+     <td>${m.signals.map(s=>`<span class="badge b-sig">${s}</span>`).join("")}</td>
+     <td class="num">${m.price.toFixed(3)}</td>
+     <td class="num ${m.one_day==null?"mut":(m.one_day>=0?"pos":"neg")}">${m.one_day==null?"—":(m.one_day>=0?"+":"")+(m.one_day*100).toFixed(1)+"%"}</td>
+     <td class="num">${usd(m.vol24,0)}</td><td class="num">${usd(m.liq,0)}</td><td class="num">${m.spread==null?"—":m.spread.toFixed(3)}</td></tr>`).join("")+"</table>";
+}
+
+function copyWallet(addr){
+  const sel=$("#copy-wallet");
+  if([...sel.options].every(o=>o.value!==addr)){
+    const w=wallets.find(x=>x.address===addr);
+    const o=document.createElement("option");o.value=addr;o.textContent=(w?(w.name||w.pseudonym||""):"")+" "+short(addr);
+    sel.appendChild(o);
+  }
+  sel.value=addr;
+  showTab("copy");
+  buildTicket();
+}
+
+async function buildTicket(){
+  const wallet=$("#copy-wallet").value;
+  if(!wallet){$("#copy-out").innerHTML='<div class="mut">No wallet — track one in Smart Money or Watch a leaderboard name.</div>';return}
+  const sl=parseFloat($("#copy-sl").value)/100, mx=parseFloat($("#copy-mx").value), n=parseInt($("#copy-n").value);
+  $("#copy-out").innerHTML='<div class="mut pulse">Building ticket…</div>';
+  try{
+    const d=await j(`/api/copy?wallet=${wallet}&n=${n}&slippage=${sl}&size_mult=${mx}`);
+    if(!d.orders.length){$("#copy-out").innerHTML='<div class="mut">No fills in the last 48h for this wallet.</div>';return}
+    $("#copy-out").innerHTML=`
+     <h3 style="margin-top:0">Suggested mirror orders — ${esc(d.name||"")}</h3>
+     <table><tr><th></th><th>Market</th><th>Outcome</th><th class="num">They paid</th><th class="num">You pay (limit)</th><th class="num">Shares</th><th class="num">USD</th><th></th></tr>`+
+     d.orders.map(o=>`<tr><td><span class="tag">${o.side}</span></td>
+       <td><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a></td>
+       <td>${esc(o.outcome)}</td>
+       <td class="num">${o.their_price.toFixed(3)}</td>
+       <td class="num"><b>${o.price.toFixed(3)}</b></td>
+       <td class="num">${o.size}</td><td class="num">${usd(o.usd)}</td>
+       <td class="mut" style="font-size:11px">${esc(o.note)}</td></tr>`).join("")+
+     `</table>
+     <div class="row" style="margin-top:12px">
+       <button class="btn grn" id="dl-script">⬇ Download py-clob-client script</button>
+       <span class="mut" style="font-size:12px">Script runs locally with <b>your</b> key — nothing is stored in this monitor.</span>
+     </div>
+     <pre>${esc(d.script)}</pre>`;
+    $("#dl-script").onclick=()=>{
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([d.script],{type:"text/plain"}));
+      a.download="copy_"+wallet.slice(2,8)+".py";a.click();
+    };
+  }catch(e){$("#copy-out").innerHTML='<div class="neg">Error: '+esc(e.message)+"</div>"}
+}
+
+async function loadBoard(){
+  const d=await j("/api/top");
+  const render=(id,rows)=>{
+    $(id).innerHTML=rows&&rows.length?`<table><tr><th>#</th><th>Wallet</th><th class="num">PnL</th><th></th></tr>`+
+     rows.map((r,i)=>`<tr><td class="mut">${i+1}</td>
+      <td><b>${esc(r.name||short(r.address))}</b><div class="addr mut">${esc(short(r.address))}</div></td>
+      <td class="num pos">${usd(r.amount,0)}</td>
+      <td><button class="btn sm" data-watch="${r.address}">Watch</button></td></tr>`).join("")+"</table>"
+     :'<div class="mut">loading…</div>';
+    $$(id+" [data-watch]").forEach(b=>b.onclick=async()=>{
+      b.textContent="…";
+      try{await j("/api/watch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({address:b.dataset.watch})});
+        b.textContent="Watching ✓";loadMoney();}catch(e){b.textContent="err"}
+    });
+  };
+  render("#board-1d",d.rows&&d.rows["1d"]);
+  render("#board-1w",d.rows&&d.rows["7d"]);
+}
+
+async function loadConfig(){
+  const c=state.config;
+  $("#s-markets").value=c.max_markets;$("#s-edge").value=c.min_edge;$("#s-fee").value=c.fee_buffer;
+  $("#s-interval").value=c.scan_interval;$("#s-window").value=c.opp_window_min;
+}
+$("#s-save").onclick=async()=>{
+  const body={max_markets:+$("#s-markets").value,min_edge:+$("#s-edge").value,fee_buffer:+$("#s-fee").value,
+              scan_interval:+$("#s-interval").value,opp_window_min:+$("#s-window").value};
+  await j("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  $("#s-saved").textContent="saved ✓";setTimeout(()=>$("#s-saved").textContent="",2500);
+};
+$("#copy-go").onclick=buildTicket;
+$("#copy-wallet").onchange=buildTicket;
+window.openWallet=openWallet;window.closeModal=closeModal;window.openModal=openModal;window.downloadScript=downloadScript;window.copyWallet=copyWallet;
+
+function showTab(t){
+  $$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  $$(".tab").forEach(s=>s.classList.toggle("on",s.id==="t-"+t));
+}
+$$("#nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+
+async function setupTarget(){
+  const addr=$("#target-wallet").value.trim();
+  const msg=$("#wallet-msg");
+  if(!/^0x[a-fA-F0-9]{40}$/.test(addr)){msg.innerHTML='<span class="neg">Enter a valid public 0x wallet address.</span>';return;}
+  msg.textContent="Tracking wallet and starting paper copy…";
+  try{
+    const d=await j("/api/autopilot/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({address:addr})});
+    msg.innerHTML='<span class="pos">Target saved. Paper automation is running; no live order was placed.</span>';
+    $("#target-wallet").value=addr;
+    loadAuto();
+  }catch(e){msg.innerHTML='<span class="neg">'+esc(e.message)+"</span>";}
+}
+async function clearTarget(){
+  const msg=$("#wallet-msg");
+  try{
+    await j("/api/autopilot/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({copy_target:""})});
+    $("#target-wallet").value="";msg.textContent="Target cleared; automatic selection of eligible smart-money wallets is active.";loadAuto();
+  }catch(e){msg.innerHTML='<span class="neg">'+esc(e.message)+"</span>";}
+}
+$("#target-save").onclick=setupTarget;
+$("#target-clear").onclick=clearTarget;
+$("#logout").onclick=async()=>{try{await j("/api/auth/logout",{method:"POST"});}finally{location.href="login";}};
+
+async function apAction(action){
+  await j("/api/autopilot/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})});
+}
+async function loadAuto(){
+  let d;
+  try{ d = await j("/api/autopilot"); }
+  catch(e){ $("#auto-account").innerHTML='<div class="neg">autopilot offline: '+esc(e.message)+"</div>"; return; }
+  const c=d.cfg;
+  const tw=$("#target-wallet");
+  if(tw&&document.activeElement!==tw)tw.value=c.copy_target||"";
+  const ts=$("#wallet-target-status");
+  if(ts)ts.innerHTML=c.copy_target?`<span class="pos">Current copy target:</span> <span class="addr">${esc(c.copy_target)}</span>`:`<span class="mut">No fixed target. Autopilot is selecting eligible smart-money wallets automatically.</span>`;
+  const mode = c.killed ? "OFF" : (c.mode==="live" ? (d.live.ready?"LIVE":"LIVE") : (c.running?"PAPER":"OFF"));
+  $("#auto-badge").className="badge b-"+mode;
+  $("#auto-badge").textContent = c.killed?"KILLED":(c.mode==="live"?(d.live.ready?"LIVE — REAL FUNDS":"LIVE — WAITING FOR KEYS"):(c.running?"PAPER — SIMULATED":"PAUSED"));
+  const pnlCls=d.pnl_total>=0?"pos":"neg";
+  $("#auto-account").innerHTML=`
+   <div class="row" style="align-items:flex-end">
+     <div><div class="mut" style="font-size:11px">EQUITY</div><div class="big">${usd(d.equity)}</div></div>
+     <div><div class="mut" style="font-size:11px">TOTAL PNL</div><div class="big ${pnlCls}">${d.pnl_total>=0?"+":""}${usd(d.pnl_total)} <span style="font-size:13px">(${d.pnl_pct}%)</span></div></div>
+   </div>
+   <div class="kv" style="margin-top:10px">
+     <span>Cash available</span><b>${usd(d.cash)}</b>
+     <span>Unrealized PnL</span><b class="${d.upnl>=0?"pos":"neg"}">${usd(d.upnl)}</b>
+     <span>Realized PnL</span><b class="${d.realized>=0?"pos":"neg"}">${usd(d.realized)}</b>
+     <span>Open positions</span><b>${d.positions.length} / ${c.max_open_positions}</b>
+     <span>Trades today</span><b>${d.stats.trades_today} / ${c.max_daily_trades}</b>
+     <span>Arbs taken · copies · redemptions</span><b>${d.stats.arbs_taken} · ${d.stats.copies_taken} · ${d.stats.redemptions}</b>
+     <span>Live orders outstanding</span><b>${d.open_orders||0}</b>
+     <span>Last tick</span><b>${d.last_tick?ago(Math.floor(Date.parse(d.last_tick)/1000)):"—"}</b>
+     <span>Last action</span><b style="font-size:12px;text-align:right">${esc(d.last_action||"—")}</b>
+     ${d.last_error?`<span style="color:var(--red)">Last error</span><b style="font-size:11px;text-align:right;color:var(--red)">${esc(d.last_error)}</b>`:""}
+   </div>`;
+  $("#auto-controls").innerHTML=`
+   <div class="row" style="margin-bottom:10px">
+     <button class="btn ${c.running?"":"pri"}" onclick="apAction('${c.running?"stop":"start"}');loadAuto()">${c.running?"⏸ Pause":"▶ Start"}</button>
+     ${c.killed
+       ? `<button class="btn grn" onclick="apAction('resume');loadAuto()">✓ Resume (un-kill)</button>`
+       : `<button class="kill" onclick="if(confirm('KILL SWITCH: stop ALL automated trading now?')){apAction('kill');loadAuto()}">🛑 KILL SWITCH</button>`}
+     <button class="btn" onclick="if(confirm('Reset paper account to fresh capital? (only affects paper mode)')){apAction('reset_paper');loadAuto()}">Reset paper</button>
+   </div>
+   <div class="row">
+     <div><label class="fl">Mode</label>
+       <select id="ap-mode">
+         <option value="paper" ${c.mode==="paper"?"selected":""}>PAPER (simulated)</option>
+         <option value="live" ${c.mode==="live"?"selected":""}>LIVE (real funds)</option>
+       </select></div>
+     <div><label class="fl">Paper capital $</label><input id="ap-capital" type="number" value="${c.initial_capital}" style="width:110px"></div>
+     <button class="btn grn" onclick="saveAp()">Save</button>
+   </div>
+   ${c.mode==="live"?`<div class="legend" style="margin-top:8px;color:var(--red)">${d.live.ready?"Broker armed with live_keys.json — orders post as GTC, auto-cancel after 90s if unfilled.":`LIVE BLOCKED: ${esc(d.live.broker_error||"")}`}<br>Use a <b>dedicated burner wallet</b> with only the USDC you risk losing. The key sits in <span class="addr">live_keys.json</span> in this workspace.</div>`:""}
+   <div class="row" style="margin-top:6px">
+     <div><label class="fl">Max $ / trade</label><input id="ap-mpt" type="number" step="10" value="${c.max_per_trade}" style="width:90px"></div>
+     <div><label class="fl">Min edge % (arb)</label><input id="ap-edge" type="number" step="0.05" value="${c.min_auto_edge_pct}" style="width:90px"></div>
+     <div><label class="fl">Copy size ×</label><input id="ap-csm" type="number" step="0.05" value="${c.copy_size_mult}" style="width:80px"></div>
+     <div><label class="fl">Copy slip %</label><input id="ap-csl" type="number" step="0.5" value="${c.copy_slippage*100}" style="width:80px"></div>
+     <div><label class="fl">Max $ / copy</label><input id="ap-cmp" type="number" step="10" value="${c.copy_max_per_trade}" style="width:90px"></div>
+   </div>`;
+  const pt=d.positions.length?`<table><tr><th>Src</th><th>Market</th><th>Out</th><th class="num">Shares</th><th class="num">Avg</th><th class="num">Mark</th><th class="num">Value</th><th class="num">uPnL</th><th class="num">Age</th></tr>`+
+    d.positions.map(p=>`<tr><td class="ts-${p.source}">${p.source}</td><td>${esc(p.title)}</td><td>${esc(p.outcome)}</td>
+      <td class="num">${p.shares}</td><td class="num">${p.avg.toFixed(3)}</td><td class="num">${p.mark.toFixed(3)}</td>
+      <td class="num">${usd(p.value)}</td><td class="num ${p.upnl>=0?"pos":"neg"}">${p.upnl>=0?"+":""}${usd(p.upnl)}</td>
+      <td class="num mut">${ago(p.entry_ts)}</td></tr>`).join("")+"</table>"
+    :'<div class="mut" style="padding:12px">No open positions yet — waiting for the next qualifying gap or copy signal.</div>';
+  $("#auto-pos").innerHTML=pt;
+  const lt=d.trades.length?`<table><tr><th></th><th>Src</th><th>Market</th><th>Out</th><th class="num">Price</th><th class="num">Shares</th><th class="num">USD</th><th>Note</th></tr>`+
+    d.trades.slice(0,50).map(t=>`<tr><td class="mut" style="white-space:nowrap">${ago(t.ts)}</td>
+      <td class="ts-${t.src}"><b>${t.src}</b></td><td>${esc(t.title)}</td><td>${esc(t.outcome)} ${t.side!=="SELL"?"":t.side}</td>
+      <td class="num">${t.price.toFixed(3)}</td><td class="num">${t.shares}</td><td class="num">${usd(t.usd)}</td>
+      <td class="mut" style="font-size:12px">${esc(t.note||"")}</td></tr>`).join("")+"</table>"
+    :'<div class="mut" style="padding:12px">No trades yet.</div>';
+  $("#auto-log").innerHTML=lt;
+}
+async function saveAp(){
+  const body={
+    mode:$("#ap-mode").value,
+    initial_capital:+$("#ap-capital").value,
+    max_per_trade:+$("#ap-mpt").value,
+    min_auto_edge_pct:+$("#ap-edge").value,
+    copy_size_mult:+$("#ap-csm").value,
+    copy_slippage:+$("#ap-csl").value/100,
+    copy_max_per_trade:+$("#ap-cmp").value,
+  };
+  if(body.mode==="live"&&!confirm("Switch to LIVE mode? Real orders will be posted if live_keys.json is present. Use a burner wallet."))body.mode="paper";
+  await j("/api/autopilot/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  loadAuto();
+}
+window.apAction=apAction; window.saveAp=saveAp; window.ago=ago; window.usd=usd;
+
+async function poll(){
+  try{
+    state=await j("/api/state");
+    loadConfig();
+    render();
+    await Promise.all([loadAuto(),loadArb(),loadMoney(),loadValue(),loadBoard(),fillCopySelect()]);
+  }catch(e){
+    $("#chips").innerHTML=`<span class="chip err">⚠ ${esc(e.message)}</span>`;
+  }
+}
+async function fillCopySelect(){
+  const sel=$("#copy-wallet");
+  const cur=sel.value;
+  const names=wallets.slice(0,40).map(w=>({value:w.address,text:(w.name||w.pseudonym||"")+" "+short(w.address)}));
+  sel.innerHTML=names.length?names.map(o=>`<option value="${o.value}">${esc(o.text)}</option>`).join("")
+    :'<option value="">— no tracked wallets —</option>';
+  if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;
+}
+poll();
+setInterval(poll,8000);
+</script>
+</body>
+</html>
